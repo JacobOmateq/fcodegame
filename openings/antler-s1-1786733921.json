@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "map": "antler.map26",
+  "seed": 1,
+  "side": "A",
+  "opponent": "idle",
+  "until_round": 0,
+  "actions": [
+    {
+      "op": "spawn",
+      "x": 6,
+      "y": 6,
+      "round": 0,
+      "unit_id": 1,
+      "unit_type": "core",
+      "position": [
+        6,
+        4
+      ]
+    },
+    {
+      "op": "spawn",
+      "x": 7,
+      "y": 6,
+      "round": 1,
+      "unit_id": 1,
+      "unit_type": "core",
+      "position": [
+        6,
+        4
+      ]
+    },
+    {
+      "op": "move",
+      "direction": "south",
+      "round": 1,
+      "unit_id": 3,
+      "unit_type": "builder_bot",
+      "position": [
+        6,
+        6
+      ]
+    },
+    {
+      "op": "move",
+      "direction": "south",
+      "round": 9,
+      "unit_id": 3,
+      "unit_type": "builder_bot",
+      "position": [
+        6,
+        7
+      ]
+    },
+    {
+      "op": "move",
+      "direction": "south",
+      "round": 9,
+      "unit_id": 4,
+      "unit_type": "builder_bot",
+      "position": [
+        7,
+        6
+      ]
+    },
+    {
+      "op": "move",
+      "direction": "south",
+      "round": 10,
+      "unit_id": 3,
+      "unit_type": "builder_bot",
+      "position": [
+        6,
+        8
+      ]
+    },
+    {
+      "op": "move",
+      "direction": "south",
+      "round": 10,
+      "unit_id": 4,
+      "unit_type": "builder_bot",
+      "position": [
+        7,
+        7
+      ]
+    },
+    {
+      "op": "move",
+      "direction": "south",
+      "round": 11,
+      "unit_id": 3,
+      "unit_type": "builder_bot",
+      "position": [
+        6,
+        9
+      ]
+    },
+    {
+      "op": "move",
+      "direction": "south",
+      "round": 12,
+      "unit_id": 3,
+      "unit_type": "builder_bot",
+      "position": [
+        6,
+        10
+      ]
+    },
+    {
+      "op": "move",
+      "direction": "south",
+      "round": 12,
+      "unit_id": 4,
+      "unit_type": "builder_bot",
+      "position": [
+        7,
+        8
+      ]
+    },
+    {
+      "op": "move",
+      "direction": "west",
+      "round": 13,
+      "unit_id": 3,
+      "unit_type": "builder_bot",
+      "position": [
+        6,
+        11
+      ]
+    },
+    {
+      "op": "move",
+      "direction": "east",
+      "round": 13,
+      "unit_id": 4,
+      "unit_type": "builder_bot",
+      "position": [
+        7,
+        9
+      ]
+    },
+    {
+      "op": "move",
+      "direction": "south",
+      "round": 14,
+      "unit_id": 3,
+      "unit_type": "builder_bot",
+      "position": [
+        5,
+        11
+      ]
+    },
+    {
+      "op": "move",
+      "direction": "east",
+      "round": 14,
+      "unit_id": 4,
+      "unit_type": "builder_bot",
+      "position": [
+        8,
+        9
+      ]
+    },
+    {
+      "op": "move",
+      "direction": "south",
+      "round": 15,
+      "unit_id": 3,
+      "unit_type": "builder_bot",
+      "position": [
+        5,
+        12
+      ]
+    },
+    {
+      "op": "move",
+      "direction": "east",
+      "round": 15,
+      "unit_id": 4,
+      "unit_type": "builder_bot",
+      "position": [
+        9,
+        9
+      ]
+    }
+  ]
+}

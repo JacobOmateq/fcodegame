@@ -1,0 +1,10 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.play_session
+*.replay26
+.watch.log
+.DS_Store
+*.log

@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Florent Code</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #10140f;
+    --panel: #171d16;
+    --ink: #d7e0c8;
+    --muted: #8a9478;
+    --line: #2a3326;
+    --ore: #d4a017;
+    --wall: #3a332c;
+    --empty: #1c241a;
+    --fog: #0c0f0b;
+    --us: #7cdb6a;
+    --them: #e35d5d;
+    --focus: #f0e14a;
+    --legal: #3d6b38;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%;
+    background: var(--bg); color: var(--ink);
+    font: 13px/1.4 "IBM Plex Mono", "SF Mono", ui-monospace, menlo, monospace;
+  }
+  body { display: grid; grid-template-rows: auto 1fr auto; }
+  header, footer {
+    display: flex; gap: 18px; align-items: center; flex-wrap: wrap;
+    padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel);
+  }
+  footer { border-bottom: 0; border-top: 1px solid var(--line); color: var(--muted); }
+  h1 { font-size: 14px; margin: 0; letter-spacing: 0.08em; text-transform: uppercase; color: var(--us); }
+  .stat { color: var(--muted); }
+  .stat b { color: var(--ink); font-weight: 600; }
+  .status { padding: 2px 8px; border: 1px solid var(--line); }
+  .status.your_turn { border-color: var(--focus); color: var(--focus); }
+  .status.game_over { border-color: var(--ore); color: var(--ore); }
+  .status.starting { border-color: var(--us); color: var(--us); }
+  main {
+    display: grid;
+    grid-template-columns: 220px 1fr 280px;
+    min-height: 0;
+  }
+  aside, section { min-height: 0; overflow: auto; }
+  aside { border-right: 1px solid var(--line); padding: 12px; }
+  .help { border-left: 1px solid var(--line); padding: 12px; }
+  #board-wrap { display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto; }
+  #board {
+    display: grid;
+    gap: 1px;
+    background: #0a0c09;
+    border: 1px solid var(--line);
+  }
+  .cell {
+    width: 22px; height: 22px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+    background: var(--fog); color: #445;
+    position: relative;
+    cursor: default;
+    user-select: none;
+  }
+  .cell.known.empty { background: var(--empty); color: #4a5a44; }
+  .cell.known.wall { background: var(--wall); color: #b9a894; }
+  .cell.known.ore_titanium { background: #3a2e10; color: var(--ore); }
+  .cell.remembered { opacity: 0.45; filter: saturate(0.5); }
+  .cell.guessed { opacity: 0.7; }
+  .cell.guessed.empty { background: #141c16; color: #3a4a3a; }
+  .cell.guessed.wall { background: #2e2822; color: #7a6c5c; }
+  .cell.guessed.ore_titanium { background: #2a220c; color: #9a7a28; }
+  .cell.guessed.core-guess { background: #3a1616; color: var(--them); }
+  .cell.guessed.core-maybe { background: #241018; color: #a06060; }
+  .cell.actor { outline: 2px solid var(--focus); outline-offset: -2px; z-index: 2; }
+  .cell.legal { box-shadow: inset 0 0 0 2px var(--us); cursor: pointer; }
+  .cell.range { box-shadow: inset 0 0 0 1px #4a6a40; }
+  .cell.preview-origin { outline: 2px dashed var(--focus); outline-offset: -2px; z-index: 2; }
+  .cell.preview-face { box-shadow: inset 0 0 0 2px var(--focus); cursor: pointer; }
+  .cell.preview-reach { box-shadow: inset 0 0 0 2px #c45c5c; }
+  .cell.preview-reach-all { box-shadow: inset 0 0 0 1px #7a3a3a; }
+  .cell.preview-out { box-shadow: inset 0 0 0 2px #6aa0d4; }
+  .cell.preview-in { box-shadow: inset 0 0 0 2px #8a9478; }
+  .cell.rotate-aim { box-shadow: inset 0 0 0 2px #6aa0d4; cursor: pointer; }
+  .cell.launch-bot { box-shadow: inset 0 0 0 2px var(--ore); cursor: pointer; }
+  .cell.us { color: var(--us); }
+  .cell.them { color: var(--them); }
+  .glyph { pointer-events: none; }
+  .arrow { font-size: 13px; }
+  button, select, input {
+    font: inherit; color: var(--ink); background: #222a20;
+    border: 1px solid var(--line); padding: 5px 8px;
+  }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--us); }
+  button.primary { background: #24351f; border-color: var(--us); color: var(--us); }
+  button.danger { border-color: var(--them); color: var(--them); }
+  button.active { background: #3a4a20; border-color: var(--focus); color: var(--focus); }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin: 16px 0 8px; }
+  #log { white-space: pre-wrap; color: var(--muted); font-size: 12px; }
+  .log-line { margin: 0 0 4px; }
+  .log-line.jump { cursor: pointer; }
+  .log-line.jump:hover { color: var(--ink); }
+  kbd { border: 1px solid var(--line); padding: 0 4px; color: var(--ink); }
+  .err { color: var(--them); }
+  #lobby {
+    position: fixed; inset: 0; z-index: 20;
+    background: var(--bg);
+    padding: 28px 32px 48px;
+    overflow: auto;
+  }
+  #lobby.hidden { display: none; }
+  #lobby h1 { margin-bottom: 8px; }
+  .map-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 18px; }
+  .map-grid button { min-width: 128px; text-align: left; }
+  .lobby-meta { display: flex; gap: 16px; flex-wrap: wrap; align-items: end; margin-top: 8px; }
+  .lobby-meta label { color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+</style>
+</head>
+<body>
+<div id="lobby">
+  <h1>Florent Code</h1>
+  <p class="stat">Pick a map, then play. You control every unit. Fog matches in-game vision.</p>
+  <h2>Maps</h2>
+  <div class="map-grid" id="maps"></div>
+  <div class="lobby-meta">
+    <label>seed <input id="lobby-seed" type="number" min="0" value="1"></label>
+    <label>resign at round <input id="lobby-until" type="number" min="0" value="0" placeholder="0 = none"></label>
+    <label>opponent <input id="lobby-opponent" value="idle"></label>
+    <button class="primary" id="lobby-play">Play</button>
+    <span id="lobby-error" class="err"></span>
+  </div>
+</div>
+<header>
+  <h1>Florent Code</h1>
+  <span class="stat">map <b id="map">—</b></span>
+  <span class="stat">sym <b id="sym">—</b></span>
+  <span class="stat">round <b id="round">0</b></span>
+  <span class="stat">Ti <b id="ti">0</b></span>
+  <span class="stat">ammo <b id="ammo">0</b></span>
+  <span class="stat">units <b id="units">0</b></span>
+  <span class="status" id="status">connecting</span>
+  <span class="stat" id="unit-label"></span>
+  <span class="row" style="margin:0">
+    <button id="vision-unit" class="active" data-vision="unit">Unit vision</button>
+    <button id="vision-memory" data-vision="memory">Team memory</button>
+    <button id="btn-restart" hidden>Restart</button>
+    <button id="btn-undo" hidden>Undo <kbd>Z</kbd></button>
+    <button id="btn-new" hidden>New game</button>
+  </span>
+</header>
+<main>
+  <aside>
+    <h2>Act</h2>
+    <div class="row">
+      <button class="primary" data-op="wait">Wait <kbd>Space</kbd></button>
+      <button data-op="skip_round">Skip round <kbd>Q</kbd></button>
+    </div>
+    <div class="row" id="move-buttons"></div>
+    <div class="row" id="rotate-buttons"></div>
+    <div class="row" id="build-buttons"></div>
+    <div class="row" id="convert-buttons"></div>
+    <div class="row" id="special-buttons"></div>
+    <p id="hint" class="stat">Waiting for the engine to hand you a unit.</p>
+    <h2>Opening</h2>
+    <div class="row">
+      <input id="label" placeholder="label" size="12">
+      <button id="save">Save JSON</button>
+    </div>
+    <div id="log"></div>
+  </aside>
+  <section id="board-wrap"><div id="board"></div></section>
+  <aside class="help">
+    <h2>How to play</h2>
+    <p>Default vision is this unit only — same radius as in a real match (core r²=36, builder r²=20). Fog is unexplored or out of sight. Switch to team memory to keep terrain you have already seen, still without showing entities outside the current unit’s eyes. Dimmer tiles are symmetry guesses: walls, ore, and the enemy core inferred from the half you have actually seen. They darken further until only one reflection/rotation still fits.</p>
+    <p>Click a highlighted tile to spawn, move, build, fire, rotate, or throw. For conveyors and turrets, click the tile then a facing — hover a compass tile to see output or attack reach before you confirm. Gunners: click a fire tile to shoot, or a compass tile / rotate button to turn (10 Ti). Launchers: click an adjacent bot, then a landing tile.</p>
+    <p><kbd>WASD</kbd> / arrows move. <kbd>Z</kbd> undo last action (replays the opening up to there). Click a log line to jump back to that move. <kbd>H</kbd> harvester, <kbd>C</kbd> conveyor, <kbd>B</kbd> barrier, <kbd>G</kbd> gunner, <kbd>P</kbd> splitter, <kbd>T</kbd> sentinel, <kbd>L</kbd> launcher, <kbd>F</kbd> fire/attack, <kbd>R</kbd> rotate, <kbd>Y</kbd> launch, <kbd>E</kbd> heal, <kbd>X</kbd> destroy.</p>
+    <p>Every unit asks you for an action, including gunners, sentinels, and launchers. Resign ends the match so you can watch the replay and keep the opening log.</p>
+    <p id="facing-help"></p>
+  </aside>
+</main>
+<footer>
+  North is up (y decreases). This is top-down, not the isometric replay viewer.
+  <span id="save-msg"></span>
+</footer>
+<script>
+const GLYPH = {
+  core: "C", builder_bot: "b", conveyor: ">", splitter: "+",
+  harvester: "H", barrier: "#", gunner: "G", sentinel: "S", launcher: "L",
+};
+const ARROW = { north: "▲", east: "▶", south: "▼", west: "◀",
+  northeast: "↗", southeast: "↘", southwest: "↙", northwest: "↖" };
+const BUILD_KEYS = {
+  h: "harvester", c: "conveyor", b: "barrier", g: "gunner",
+  p: "splitter", t: "sentinel", l: "launcher",
+};
+const MOVE_KEYS = { w: "north", a: "west", s: "south", d: "east",
+  arrowup: "north", arrowleft: "west", arrowdown: "south", arrowright: "east" };
+
+let state = null;
+let mode = { kind: "none" };
+let selectedMap = null;
+let lobbyPainted = false;
+let wasLobby = true;
+let hover = { x: null, y: null };
+
+const DELTA = {
+  north: [0, -1], northeast: [1, -1], east: [1, 0], southeast: [1, 1],
+  south: [0, 1], southwest: [-1, 1], west: [-1, 0], northwest: [-1, -1],
+};
+
+function step(pos, dir) {
+  const d = DELTA[dir];
+  if (!d || !pos) return null;
+  return { x: pos.x + d[0], y: pos.y + d[1] };
+}
+
+function send(op, extra = {}) {
+  return fetch("/api/action", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ op, ...extra }),
+  }).then(r => r.json());
+}
+
+function postJson(path, body = {}) {
+  return fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).then((r) => r.json());
+}
+
+function legal() {
+  return (state && state.snapshot && state.snapshot.legal) || {};
+}
+
+function currentUnit() {
+  return state && state.snapshot && state.snapshot.unit;
+}
+
+function isLegalMove(dir) {
+  return (legal().moves || []).some(m => m.direction === dir);
+}
+
+function buildsOf(kind) {
+  return (legal().builds || []).filter(b => b.kind === kind);
+}
+
+function tileAt(x, y, list) {
+  return (list || []).find(t => t.x === x && t.y === y);
+}
+
+function renderBoard() {
+  const board = document.getElementById("board");
+  const w = state.width || (state.snapshot && state.snapshot.width) || 0;
+  const h = state.height || (state.snapshot && state.snapshot.height) || 0;
+  if (!w || !h) { board.innerHTML = ""; return; }
+  board.style.gridTemplateColumns = `repeat(${w}, 22px)`;
+  const known = new Map();
+  for (const tile of state.board_tiles || []) known.set(`${tile.x},${tile.y}`, tile);
+  const unit = currentUnit();
+  const highlights = highlightTiles();
+  const preview = currentPreview();
+  const range = new Set();
+  const reach = new Set();
+  const reachAll = new Set();
+  const outputs = new Set();
+  const inputs = new Set();
+  const faces = new Set();
+  const rotates = new Set();
+  const launches = new Set();
+  const L = legal();
+  if (!preview) {
+    for (const t of L.attackable || []) range.add(`${t.x},${t.y}`);
+  } else {
+    for (const dir of preview.facings || []) {
+      const p = step(preview.origin, dir);
+      if (p) faces.add(`${p.x},${p.y}`);
+    }
+    const applyPreview = (entry, strong) => {
+      if (!entry) return;
+      for (const t of entry.reach || []) (strong ? reach : reachAll).add(`${t.x},${t.y}`);
+      for (const t of entry.outputs || []) outputs.add(`${t.x},${t.y}`);
+      for (const t of entry.inputs || []) inputs.add(`${t.x},${t.y}`);
+    };
+    if (preview.preview) applyPreview(preview.preview, true);
+    else for (const entry of preview.all || []) applyPreview(entry, false);
+  }
+  for (const t of L.rotates || []) rotates.add(`${t.x},${t.y}`);
+  for (const t of L.launch_bots || []) launches.add(`${t.x},${t.y}`);
+  if (mode.kind === "launch" && mode.bot) {
+    for (const t of (mode.bot.landings || [])) launches.add(`${t.x},${t.y}`);
+  }
+  const cells = [];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const tile = known.get(`${x},${y}`);
+      const cls = ["cell"];
+      let glyph = "";
+      if (tile && tile.guessed && !tile.visible && !tile.remembered) {
+        cls.push("guessed", tile.env || "empty");
+        if (tile.guessed_core) cls.push(tile.core_confident ? "core-guess" : "core-maybe");
+        if (tile.guessed_core) glyph = "C";
+        else if (tile.env === "ore_titanium") glyph = "◆";
+        else if (tile.env === "wall") glyph = "▓";
+      } else if (tile) {
+        cls.push("known", tile.env || "empty");
+        if (tile.remembered && !tile.visible) cls.push("remembered");
+        const ent = tile.building || tile.bot;
+        if (ent) {
+          cls.push(ent.team === "a" ? "us" : "them");
+          glyph = ARROW[ent.facing] || GLYPH[ent.type] || "?";
+          if (ent.facing && GLYPH[ent.type] && ent.type !== "conveyor" && ent.type !== "splitter") {
+            glyph = GLYPH[ent.type];
+          }
+        } else if (tile.env === "ore_titanium") glyph = "◆";
+        else if (tile.env === "wall") glyph = "▓";
+      }
+      if (preview && preview.origin.x === x && preview.origin.y === y) {
+        cls.push("preview-origin");
+        if (preview.facing) glyph = ARROW[preview.facing] || glyph;
+        else if (!glyph) glyph = GLYPH[preview.kind] || "";
+      }
+      if (isActorTile(unit, x, y)) cls.push("actor");
+      if (range.has(`${x},${y}`)) cls.push("range");
+      if (reach.has(`${x},${y}`)) cls.push("preview-reach");
+      else if (reachAll.has(`${x},${y}`)) cls.push("preview-reach-all");
+      if (outputs.has(`${x},${y}`)) cls.push("preview-out");
+      if (inputs.has(`${x},${y}`)) cls.push("preview-in");
+      if (faces.has(`${x},${y}`)) cls.push("preview-face");
+      if (rotates.has(`${x},${y}`) && (mode.kind === "rotate" || mode.kind === "none")) cls.push("rotate-aim");
+      if (launches.has(`${x},${y}`)) cls.push("launch-bot");
+      if (highlights.has(`${x},${y}`)) cls.push("legal");
+      cells.push(`<div class="${cls.join(" ")}" data-x="${x}" data-y="${y}"><span class="glyph">${glyph}</span></div>`);
+    }
+  }
+  board.innerHTML = cells.join("");
+  board.onclick = (ev) => {
+    const cell = ev.target.closest(".cell");
+    if (!cell) return;
+    onTile(Number(cell.dataset.x), Number(cell.dataset.y));
+  };
+  board.onmouseover = (ev) => {
+    const cell = ev.target.closest(".cell");
+    if (!cell) return;
+    const x = Number(cell.dataset.x);
+    const y = Number(cell.dataset.y);
+    if (hover.x === x && hover.y === y) return;
+    hover = { x, y };
+    if (mode.kind === "build" || mode.kind === "facing" || mode.kind === "rotate") {
+      renderBoard();
+      paintPreviewHint();
+    }
+  };
+  board.onmouseleave = () => {
+    if (hover.x == null) return;
+    hover = { x: null, y: null };
+    if (mode.kind === "build" || mode.kind === "facing" || mode.kind === "rotate") {
+      renderBoard();
+      paintPreviewHint();
+    }
+  };
+}
+
+function isActorTile(unit, x, y) {
+  if (!unit) return false;
+  if (unit.x === x && unit.y === y) return true;
+  if (unit.type === "core") {
+    return x >= unit.x && x <= unit.x + 1 && y >= unit.y && y <= unit.y + 1;
+  }
+  return false;
+}
+
+function highlightTiles() {
+  const set = new Set();
+  const L = legal();
+  const mark = (list) => { for (const t of list || []) set.add(`${t.x},${t.y}`); };
+  if (mode.kind === "build") mark(buildsOf(mode.build));
+  else if (mode.kind === "facing") {
+    set.add(`${mode.x},${mode.y}`);
+    for (const dir of mode.directions || []) {
+      const dest = step({ x: mode.x, y: mode.y }, dir);
+      if (dest) set.add(`${dest.x},${dest.y}`);
+    }
+  }
+  else if (mode.kind === "attack") mark(L.attacks);
+  else if (mode.kind === "heal") mark(L.heals);
+  else if (mode.kind === "destroy") mark(L.destroys);
+  else if (mode.kind === "fire") mark(L.fires);
+  else if (mode.kind === "rotate") mark(L.rotates);
+  else if (mode.kind === "launch") {
+    if (mode.bot) mark(mode.bot.landings || []);
+    else mark(L.launch_bots);
+  } else {
+    mark(L.spawns);
+    mark(L.moves);
+    mark(L.fires);
+    mark(L.launch_bots);
+  }
+  return set;
+}
+
+function onTile(x, y) {
+  const L = legal();
+  if (mode.kind === "facing") {
+    const origin = { x: mode.x, y: mode.y };
+    const dir = facingFrom(origin, { x, y });
+    if (dir && (mode.directions || []).includes(dir)) {
+      send("build", { kind: mode.build, x: mode.x, y: mode.y, direction: dir });
+      mode = { kind: "none" };
+    }
+    return;
+  }
+  if (mode.kind === "build") {
+    const hit = buildsOf(mode.build).find(b => b.x === x && b.y === y);
+    if (!hit) return;
+    if (hit.directions && hit.directions.length) {
+      mode = { kind: "facing", build: mode.build, x, y, directions: hit.directions };
+      document.getElementById("hint").textContent = `Face the ${mode.build} (${hit.directions.join(", ")})`;
+      renderAll();
+      return;
+    }
+    send("build", { kind: mode.build, x, y });
+    mode = { kind: "none" };
+    return;
+  }
+  if (mode.kind === "attack" && tileAt(x, y, L.attacks)) { send("attack", { x, y }); mode = { kind: "none" }; return; }
+  if (mode.kind === "heal" && tileAt(x, y, L.heals)) { send("heal", { x, y }); mode = { kind: "none" }; return; }
+  if (mode.kind === "destroy" && tileAt(x, y, L.destroys)) { send("destroy", { x, y }); mode = { kind: "none" }; return; }
+  if (mode.kind === "fire" && tileAt(x, y, L.fires)) { send("fire", { x, y }); mode = { kind: "none" }; return; }
+  if (mode.kind === "rotate") {
+    const rot = (L.rotates || []).find(r => r.x === x && r.y === y) || rotateToward(x, y);
+    if (rot) { send("rotate", { direction: rot.direction }); mode = { kind: "none" }; }
+    return;
+  }
+  if (mode.kind === "launch") {
+    if (!mode.bot) {
+      const bot = (L.launch_bots || []).find(b => b.x === x && b.y === y);
+      if (bot) {
+        mode = { kind: "launch", bot };
+        document.getElementById("hint").textContent = `Throw the bot at (${x},${y}) — click a landing tile`;
+        renderAll();
+      }
+      return;
+    }
+    if (tileAt(x, y, mode.bot.landings || [])) {
+      send("launch", { bot_x: mode.bot.x, bot_y: mode.bot.y, x, y });
+      mode = { kind: "none" };
+    }
+    return;
+  }
+  const spawn = tileAt(x, y, L.spawns);
+  if (spawn) { send("spawn", { x, y }); return; }
+  const mv = (L.moves || []).find(m => m.x === x && m.y === y);
+  if (mv) { send("move", { direction: mv.direction, x, y }); return; }
+  const shot = tileAt(x, y, L.fires);
+  if (shot) { send("fire", { x, y }); return; }
+  const rot = (L.rotates || []).find(r => r.x === x && r.y === y) || rotateToward(x, y);
+  if (rot && (L.rotates || []).length) { send("rotate", { direction: rot.direction }); return; }
+  const bot = (L.launch_bots || []).find(b => b.x === x && b.y === y);
+  if (bot) {
+    mode = { kind: "launch", bot };
+    document.getElementById("hint").textContent = `Throw the bot at (${x},${y}) — click a landing tile`;
+    renderAll();
+  }
+}
+
+function rotateToward(x, y) {
+  const unit = currentUnit();
+  if (!unit) return null;
+  const dir = facingFrom(unit, { x, y });
+  return (legal().rotates || []).find(r => r.direction === dir) || null;
+}
+
+function facingFrom(a, b) {
+  const dx = Math.sign(b.x - a.x);
+  const dy = Math.sign(b.y - a.y);
+  const map = {
+    "0,-1": "north", "1,-1": "northeast", "1,0": "east", "1,1": "southeast",
+    "0,1": "south", "-1,1": "southwest", "-1,0": "west", "-1,-1": "northwest",
+  };
+  return map[`${dx},${dy}`];
+}
+
+function currentPreview() {
+  const L = legal();
+  if (mode.kind === "facing") {
+    const hit = buildsOf(mode.build).find((b) => b.x === mode.x && b.y === mode.y);
+    if (!hit) return null;
+    let facing = null;
+    if (hover.x != null) {
+      const dir = facingFrom({ x: mode.x, y: mode.y }, hover);
+      if (dir && (mode.directions || []).includes(dir)) facing = dir;
+    }
+    return {
+      origin: { x: mode.x, y: mode.y },
+      kind: mode.build,
+      facing,
+      facings: mode.directions || [],
+      preview: facing ? (hit.previews || {})[facing] : null,
+      all: facing ? [] : Object.values(hit.previews || {}),
+    };
+  }
+  if (mode.kind === "build" && hover.x != null) {
+    const hit = buildsOf(mode.build).find((b) => b.x === hover.x && b.y === hover.y);
+    if (!hit) return null;
+    return {
+      origin: { x: hit.x, y: hit.y },
+      kind: mode.build,
+      facing: null,
+      facings: hit.directions || [],
+      preview: null,
+      all: Object.values(hit.previews || {}),
+    };
+  }
+  if (mode.kind === "rotate") {
+    const unit = currentUnit();
+    if (!unit) return null;
+    let facing = null;
+    let reach = [];
+    if (hover.x != null) {
+      const aimed = facingFrom(unit, hover);
+      const rot = (L.rotates || []).find((r) => r.x === hover.x && r.y === hover.y)
+        || (L.rotates || []).find((r) => r.direction === aimed);
+      if (rot) {
+        facing = rot.direction;
+        reach = rot.reach || [];
+      }
+    }
+    return {
+      origin: { x: unit.x, y: unit.y },
+      kind: "gunner",
+      facing,
+      facings: (L.rotates || []).map((r) => r.direction),
+      preview: facing ? { reach } : null,
+      all: facing ? [] : (L.rotates || []).map((r) => ({ reach: r.reach || [] })),
+    };
+  }
+  return null;
+}
+
+function paintPreviewHint() {
+  const preview = currentPreview();
+  if (!preview) return;
+  const hint = document.getElementById("hint");
+  const chosen = preview.preview;
+  if (preview.facing && chosen) {
+    const n = (chosen.reach || []).length;
+    if (preview.kind === "conveyor") {
+      hint.textContent = `Conveyor facing ${preview.facing} — dumps onto the blue tile. Click to place.`;
+    } else if (preview.kind === "splitter") {
+      hint.textContent = `Splitter facing ${preview.facing} — green is input (back), blue are the 3 outputs. Click to place.`;
+    } else if (n) {
+      hint.textContent = `${preview.kind} facing ${preview.facing} — ${n} tiles in reach. Click to place.`;
+    } else {
+      hint.textContent = `${preview.kind} facing ${preview.facing}. Click to place.`;
+    }
+    return;
+  }
+  if (preview.kind === "gunner" && mode.kind === "rotate") {
+    hint.textContent = "Hover a facing to preview gunner reach, then click to rotate (10 Ti).";
+    return;
+  }
+  hint.textContent = `Hover a facing around (${preview.origin.x},${preview.origin.y}) to preview ${preview.kind} aim.`;
+}
+
+function renderControls() {
+  const L = legal();
+  const unit = currentUnit();
+  const moves = document.getElementById("move-buttons");
+  moves.innerHTML = (L.moves || []).map(m =>
+    `<button data-move="${m.direction}">${ARROW[m.direction] || m.direction}</button>`
+  ).join("");
+  moves.onclick = (ev) => {
+    const dir = ev.target.dataset.move;
+    if (dir) send("move", { direction: dir });
+  };
+
+  const kinds = [...new Set((L.builds || []).map(b => b.kind))];
+  const costs = (state.snapshot && state.snapshot.costs) || {};
+  const builds = document.getElementById("build-buttons");
+  builds.innerHTML = kinds.map(k =>
+    `<button class="${mode.kind === "build" && mode.build === k ? "active" : ""}" data-build="${k}">${k}${costs[k] != null ? " " + costs[k] : ""}</button>`
+  ).join("");
+  builds.onclick = (ev) => {
+    const kind = ev.target.dataset.build;
+    if (!kind) return;
+    mode = { kind: "build", build: kind };
+    document.getElementById("hint").textContent = `Click an adjacent tile to build ${kind}`;
+    renderAll();
+  };
+
+  const rotates = document.getElementById("rotate-buttons");
+  rotates.innerHTML = (L.rotates || []).map(r =>
+    `<button class="${mode.kind === "rotate" ? "active" : ""}" data-rotate="${r.direction}">rot ${ARROW[r.direction] || r.direction}</button>`
+  ).join("");
+  rotates.onclick = (ev) => {
+    const dir = ev.target.dataset.rotate;
+    if (dir) send("rotate", { direction: dir });
+  };
+
+  const convert = document.getElementById("convert-buttons");
+  const ammoBtns = (L.convert_amounts || []).map(n =>
+    `<button data-ammo="${n}">ammo ${n}</button>`
+  );
+  if ((L.convert_amounts || []).length) {
+    ammoBtns.push(`<input id="ammo-custom" type="number" min="1" placeholder="custom" style="width:5.5em">`);
+    ammoBtns.push(`<button data-ammo-custom="1">convert</button>`);
+  }
+  convert.innerHTML = ammoBtns.join("");
+  convert.onclick = (ev) => {
+    const t = ev.target;
+    if (t.dataset.ammo) send("convert_ammo", { amount: Number(t.dataset.ammo) });
+    if (t.dataset.ammoCustom) {
+      const n = Number(document.getElementById("ammo-custom").value);
+      if (n > 0) send("convert_ammo", { amount: n });
+    }
+  };
+
+  const special = document.getElementById("special-buttons");
+  const bits = [];
+  if ((L.attacks || []).length) bits.push(`<button data-mode="attack">melee</button>`);
+  if ((L.heals || []).length) bits.push(`<button data-mode="heal">heal</button>`);
+  if ((L.destroys || []).length) bits.push(`<button data-mode="destroy">destroy</button>`);
+  if ((L.fires || []).length) bits.push(`<button data-mode="fire">fire</button>`);
+  if ((L.rotates || []).length) bits.push(`<button data-mode="rotate">rotate 10Ti</button>`);
+  if ((L.launch_bots || []).length) bits.push(`<button data-mode="launch">launch</button>`);
+  if ((L.fires || []).length || (L.launch_bots || []).length) bits.push(`<button data-op-auto="1">auto-fire</button>`);
+  if (L.self_destruct) bits.push(`<button class="danger" data-op="self_destruct">self-destruct</button>`);
+  if (L.resign) bits.push(`<button class="danger" data-op="resign">resign</button>`);
+  special.innerHTML = bits.join("");
+  special.onclick = (ev) => {
+    const t = ev.target;
+    if (t.dataset.opAuto) { send("auto"); return; }
+    if (t.dataset.mode) {
+      mode = { kind: t.dataset.mode };
+      const labels = {
+        attack: "Click an adjacent enemy to melee",
+        heal: "Click an adjacent tile to heal",
+        destroy: "Click an allied building to destroy",
+        fire: "Click a tile in the firing line",
+        rotate: "Click a compass tile or rotate button (10 Ti)",
+        launch: "Click an adjacent builder, then a landing tile",
+      };
+      document.getElementById("hint").textContent = labels[t.dataset.mode] || t.dataset.mode;
+      renderAll();
+      return;
+    }
+    if (t.dataset.op) send(t.dataset.op);
+  };
+
+  const hint = document.getElementById("hint");
+  if (state.status === "your_turn" && unit) {
+    const face = unit.facing ? ` facing ${unit.facing}` : "";
+    const cd = [];
+    if (unit.action_cooldown) cd.push(`act cd ${unit.action_cooldown}`);
+    if (unit.move_cooldown) cd.push(`move cd ${unit.move_cooldown}`);
+    hint.textContent = `${unit.type} #${unit.id} at (${unit.x},${unit.y}) hp ${unit.hp}/${unit.max_hp}${face}${cd.length ? " · " + cd.join(" ") : ""}`;
+  } else if (state.status === "game_over") {
+    hint.textContent = state.result && state.result.error
+      ? `Match failed: ${state.result.error}`
+      : `Match over. Winner ${state.result && state.result.winner}. Undo a move, Restart, or New game.`;
+  } else if (state.status === "starting" || state.rewinding) {
+    hint.textContent = state.undo_count
+      ? `Replaying ${state.undo_count} action(s)…`
+      : "Starting match…";
+  }
+}
+
+function renderHeader() {
+  const snap = state.snapshot || {};
+  document.getElementById("map").textContent = state.map || "—";
+  const sym = state.symmetry || {};
+  const names = sym.survivors || [];
+  document.getElementById("sym").textContent = !names.length
+    ? "—"
+    : (sym.confident ? names[0] : `${names.length} hyps`);
+  document.getElementById("round").textContent = snap.round ?? state.round ?? 0;
+  document.getElementById("ti").textContent = snap.resources ?? "—";
+  document.getElementById("ammo").textContent = snap.ammo ?? "—";
+  document.getElementById("units").textContent = snap.unit_count ?? "—";
+  const st = document.getElementById("status");
+  st.textContent = state.status;
+  st.className = "status " + state.status;
+  const unit = currentUnit();
+  document.getElementById("unit-label").textContent = unit
+    ? `${unit.type} #${unit.id} @ ${unit.x},${unit.y}` +
+      (state.snapshot && state.snapshot.vision_radius_sq != null
+        ? `  vis r²=${state.snapshot.vision_radius_sq}`
+        : "")
+    : "";
+  const mode = state.vision_mode || "unit";
+  document.getElementById("vision-unit").classList.toggle("active", mode === "unit");
+  document.getElementById("vision-memory").classList.toggle("active", mode === "memory");
+  const inMatch = state.status && state.status !== "lobby";
+  document.getElementById("btn-restart").hidden = !inMatch;
+  document.getElementById("btn-new").hidden = !inMatch;
+  const undoBtn = document.getElementById("btn-undo");
+  undoBtn.hidden = !inMatch;
+  undoBtn.disabled = !state.can_undo;
+}
+
+function committedLog() {
+  return (state.log || []).filter((e) => {
+    const op = e.action && e.action.op;
+    return op && op !== "wait" && op !== "skip_round" && op !== "skip_until";
+  });
+}
+
+function renderLog() {
+  const committed = committedLog();
+  const root = document.getElementById("log");
+  if (!committed.length) {
+    root.innerHTML = `<div class="log-line">No committed actions yet.</div>`;
+    return;
+  }
+  root.innerHTML = committed.slice().reverse().map((e, revI) => {
+    const keep = committed.length - revI;
+    const a = e.action;
+    const dest = a.x != null ? ` (${a.x},${a.y})` : "";
+    const extra = a.kind ? ` ${a.kind}` : (a.direction ? ` ${a.direction}` : "");
+    return `<div class="log-line jump" data-keep="${keep}">r${e.round} ${e.unit_type}${extra}${dest}</div>`;
+  }).join("");
+  root.onclick = (ev) => {
+    const line = ev.target.closest(".log-line[data-keep]");
+    if (!line || !state.can_undo) return;
+    const keep = Number(line.dataset.keep);
+    if (keep >= committed.length) return;
+    undoTo(keep);
+  };
+}
+
+function renderLobby() {
+  const lobby = document.getElementById("lobby");
+  const inLobby = !state || state.status === "lobby";
+  lobby.classList.toggle("hidden", !inLobby);
+  if (!inLobby) {
+    wasLobby = false;
+    return;
+  }
+  const maps = state.maps || {};
+  if (!lobbyPainted) {
+    paintMapButtons("maps", maps.maps || []);
+    const defaults = state.defaults || {};
+    document.getElementById("lobby-seed").value = defaults.seed ?? 1;
+    document.getElementById("lobby-until").value = defaults.until ?? 0;
+    document.getElementById("lobby-opponent").value = defaults.opponent || "idle";
+    lobbyPainted = true;
+  }
+  if (!wasLobby && state.last_config) {
+    const cfg = state.last_config;
+    selectedMap = cfg.map_path || selectedMap;
+    document.getElementById("lobby-seed").value = cfg.seed ?? 1;
+    document.getElementById("lobby-until").value = cfg.until ?? 0;
+    document.getElementById("lobby-opponent").value = cfg.opponent || "idle";
+  }
+  wasLobby = true;
+  document.querySelectorAll(".map-grid button").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.path === selectedMap);
+  });
+}
+
+function paintMapButtons(id, entries) {
+  const root = document.getElementById(id);
+  root.innerHTML = entries.map((m) =>
+    `<button type="button" data-path="${m.path}">${m.stem}</button>`
+  ).join("") || `<span class="stat">none</span>`;
+  root.onclick = (ev) => {
+    const btn = ev.target.closest("button");
+    if (!btn) return;
+    selectedMap = btn.dataset.path;
+    document.getElementById("lobby-error").textContent = "";
+    renderLobby();
+  };
+}
+
+function renderAll() {
+  if (!state) return;
+  renderLobby();
+  if (state.status === "lobby") return;
+  renderHeader();
+  renderBoard();
+  renderControls();
+  paintPreviewHint();
+  renderLog();
+}
+
+document.body.addEventListener("click", (ev) => {
+  const op = ev.target.dataset && ev.target.dataset.op;
+  if (op === "wait") send("wait");
+  if (op === "skip_round") send("skip_round");
+});
+
+document.getElementById("vision-unit").onclick = () => setVision("unit");
+document.getElementById("vision-memory").onclick = () => setVision("memory");
+
+function setVision(mode) {
+  fetch("/api/vision", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode }),
+  });
+}
+
+document.getElementById("save").onclick = async () => {
+  const label = document.getElementById("label").value;
+  const res = await fetch("/api/save", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ label }),
+  }).then(r => r.json());
+  document.getElementById("save-msg").textContent = res.path
+    ? `Saved ${res.path}`
+    : (res.error || "save failed");
+};
+
+window.addEventListener("keydown", (ev) => {
+  if (ev.target.matches("input")) return;
+  const key = ev.key.toLowerCase();
+  if (key === "z" && !ev.metaKey && !ev.ctrlKey) {
+    ev.preventDefault();
+    undoLast();
+    return;
+  }
+  if (!state || state.status !== "your_turn") return;
+  if (key === " " || key === "spacebar") { ev.preventDefault(); send("wait"); return; }
+  if (key === "q") { send("skip_round"); return; }
+  if (MOVE_KEYS[key] && isLegalMove(MOVE_KEYS[key])) {
+    send("move", { direction: MOVE_KEYS[key] });
+    return;
+  }
+  if (BUILD_KEYS[key] && buildsOf(BUILD_KEYS[key]).length) {
+    mode = { kind: "build", build: BUILD_KEYS[key] };
+    document.getElementById("hint").textContent = `Click a tile to build ${BUILD_KEYS[key]}`;
+    renderAll();
+    return;
+  }
+  if (key === "f" && ((legal().attacks || []).length || (legal().fires || []).length)) {
+    mode = { kind: (legal().fires || []).length ? "fire" : "attack" };
+    renderAll();
+  }
+  if (key === "r" && (legal().rotates || []).length) { mode = { kind: "rotate" }; renderAll(); }
+  if (key === "y" && (legal().launch_bots || []).length) { mode = { kind: "launch" }; renderAll(); }
+  if (key === "e" && (legal().heals || []).length) { mode = { kind: "heal" }; renderAll(); }
+  if (key === "x" && (legal().destroys || []).length) { mode = { kind: "destroy" }; renderAll(); }
+});
+
+document.getElementById("lobby-play").onclick = async () => {
+  if (!selectedMap) {
+    document.getElementById("lobby-error").textContent = "Select a map first.";
+    return;
+  }
+  const res = await postJson("/api/start", {
+    map: selectedMap,
+    seed: Number(document.getElementById("lobby-seed").value || 1),
+    until: Number(document.getElementById("lobby-until").value || 0),
+    opponent: document.getElementById("lobby-opponent").value || "idle",
+    vision: (state && state.vision_mode) || "unit",
+  });
+  if (!res.ok) {
+    document.getElementById("lobby-error").textContent = res.error || "could not start";
+  }
+};
+
+document.getElementById("btn-restart").onclick = async () => {
+  const res = await postJson("/api/restart");
+  if (!res.ok) document.getElementById("hint").textContent = res.error || "could not restart";
+};
+
+document.getElementById("btn-undo").onclick = () => undoLast();
+
+document.getElementById("btn-new").onclick = async () => {
+  const res = await postJson("/api/lobby");
+  if (!res.ok) document.getElementById("hint").textContent = res.error || "could not return to maps";
+};
+
+async function undoLast() {
+  if (!state || !state.can_undo) return;
+  await undoTo((state.undo_count || 0) - 1);
+}
+
+async function undoTo(keep) {
+  const res = await postJson("/api/undo", { keep });
+  if (!res.ok) document.getElementById("hint").textContent = res.error || "could not undo";
+}
+
+async function poll() {
+  try {
+    const next = await fetch("/api/state").then(r => r.json());
+    const same = JSON.stringify(next.status) + JSON.stringify(next.round) + JSON.stringify(next.snapshot && next.snapshot.unit) + next.vision_mode + String((next.board_tiles || []).length) + JSON.stringify(next.symmetry);
+    const prev = state && (JSON.stringify(state.status) + JSON.stringify(state.round) + JSON.stringify(state.snapshot && state.snapshot.unit) + state.vision_mode + String((state.board_tiles || []).length) + JSON.stringify(state.symmetry));
+    state = next;
+    if (same !== prev) {
+      mode = { kind: "none" };
+      renderAll();
+    } else if (state.status !== "lobby") {
+      renderHeader();
+      renderLog();
+    }
+  } catch (err) {
+    document.getElementById("status").textContent = "no sidecar";
+  }
+  setTimeout(poll, 250);
+}
+poll();
+</script>
+</body>
+</html>
